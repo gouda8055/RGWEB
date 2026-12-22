@@ -190,9 +190,11 @@ header .brand:hover img{animation-play-state:paused;transform:scale(1.1) rotate(
 .intro p.small{color:var(--soft);margin:0 0 26px}
 .intro .alt{display:block;margin-top:16px;font-size:15px;font-weight:700;color:var(--soft);text-underline-offset:4px}
 .av{align-self:end;display:flex;justify-content:center}
-.av svg{width:100%;max-width:680px;height:auto;display:block;touch-action:pan-y}
+.avw{position:relative;width:100%;max-width:680px}
+.avw canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.av svg{position:relative;width:100%;height:auto;display:block;touch-action:pan-y}
 @media(max-width:1000px){#hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}}
-@media(max-width:700px){#hero{grid-template-columns:minmax(0,1fr);text-align:center;padding-top:96px}.intro{padding-bottom:0}.av svg{max-width:420px}}
+@media(max-width:700px){#hero{grid-template-columns:minmax(0,1fr);text-align:center;padding-top:96px}.intro{padding-bottom:0}.avw{max-width:420px}}
 </style>
 <section id="hero" aria-label="Introduction">
   <div class="intro">
@@ -205,15 +207,14 @@ header .brand:hover img{animation-play-state:paused;transform:scale(1.1) rotate(
   </div>
 
   <div class="av">
+    <div class="avw"><canvas id="avc" aria-hidden="true"></canvas>
     <svg id="avatar" viewBox="0 0 1792 1362" role="img" aria-label="3D avatar of Raju with sunglasses and headphones, working on a laptop and looking toward your cursor">
       <defs>
         <clipPath id="cl"><polygon points="588,415 599,405 614,398 631,394 649,393 664,395 675,401 683,413 686,427 681,439 669,447 649,449 629,445 609,437 595,426"/></clipPath>
         <clipPath id="cr"><polygon points="793,433 799,421 809,412 823,407 837,408 847,415 854,425 856,437 851,448 841,455 825,458 809,454 799,446"/></clipPath>
         <linearGradient id="lidsh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset=".45" stop-color="#000" stop-opacity="0"/></linearGradient>
       </defs>
-      <image href="back.webp" x="0" y="0" width="1792" height="1362"/>
       <g id="head">
-      <image href="head.webp" x="0" y="0" width="1792" height="1362"/>
       <g clip-path="url(#cl)">
         <image class="iris" data-mx="18" data-my="5" href="iris-l.png" x="620" y="394" width="62" height="62"/>
         <rect x="588" y="393" width="98" height="56" fill="url(#lidsh)"/>
@@ -225,9 +226,8 @@ header .brand:hover img{animation-play-state:paused;transform:scale(1.1) rotate(
         <rect class="lid" x="791" y="405" width="67" height="0" fill="rgb(72,37,24)" data-h="55"/>
       </g>
       </g>
-      <image href="body.webp" x="0" y="0" width="1792" height="1362"/>
       <image href="logo-dark.png" x="1258" y="915" width="230" height="161" opacity=".42" transform="translate(1373 995) skewX(-16) translate(-1373 -995)"/>
-    </svg>
+    </svg></div>
   </div>
 
   <!--removed-side
@@ -353,7 +353,7 @@ footer{padding:clamp(50px,7vw,80px) 0 40px;font-size:15px}
     <div class="grid3">
       <article class="vc rev"><p class="role">Chief Operating Officer</p><h3>Verdek Networks</h3><p>A defence-tech startup incubated at IIT Dharwad's dhaRti. It is building a federated digital twin network.</p><a href="https://verdeknetworks.com">verdeknetworks.com ↗</a></article>
       <article class="vc rev"><p class="role">Founding Initiator</p><h3>Global SoSE Community</h3><p>A global community for System of Systems Engineering. Verdek Networks founded it, and it was started from India.</p><a href="https://systemofsystemsengineering.com">systemofsystemsengineering.com ↗</a></article>
-      <article class="vc rev"><span class="live">Live</span><p class="role">Builder</p><h3>Foundary</h3><p class="acc">Not open to all. Access by request only.</p><p>A set of apps for running your work, including a business tracker, reminders, rooms and more.</p><a href="https://tracker.rajugouda.in">tracker.rajugouda.in ↗</a></article>
+      <article class="vc rev"><span class="live">Live</span><p class="role">Builder</p><h3>Foundary</h3><p class="acc">Not open to all. Access by request only.</p><p>A set of apps for running your work, including a business tracker, reminders, rooms and more.</p></article>
     </div>
   </div>
 </section>
@@ -414,6 +414,38 @@ footer{padding:clamp(50px,7vw,80px) 0 40px;font-size:15px}
 
   // ---- avatar: eyes follow, head tilts, blinks ----
   const svg=document.getElementById('avatar');
+
+  // ---- avatar picture: drawn whole; the face moves as one piece and only the neck bends ----
+  const cv=document.getElementById('avc');
+  let warp=()=>{};
+  {
+    const img=new Image(),wm=new Image();let n=0;
+    const ready=()=>{if(++n<2)return;
+      const g=cv.getContext('webgl',{premultipliedAlpha:true,alpha:true});
+      const fit=()=>{const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d)};
+      fit();
+      if(!g){const c=cv.getContext('2d');const draw=()=>{fit();c.drawImage(img,0,0,cv.width,cv.height)};draw();new ResizeObserver(draw).observe(cv);return}
+      const sh=(t,src)=>{const o=g.createShader(t);g.shaderSource(o,src);g.compileShader(o);return o};
+      const p=g.createProgram();
+      g.attachShader(p,sh(g.VERTEX_SHADER,'attribute vec2 q;varying vec2 v;void main(){v=vec2(q.x,1.0-q.y);gl_Position=vec4(q*2.0-1.0,0.0,1.0);}'));
+      g.attachShader(p,sh(g.FRAGMENT_SHADER,'precision mediump float;varying vec2 v;uniform sampler2D im,wt;uniform float a;uniform vec2 c,t,sz;void main(){vec2 pp=v*sz;float w=texture2D(wt,v).r;vec2 r=pp-c-w*t;float b=-w*a;float cb=cos(b),sb=sin(b);vec2 src=vec2(cb*r.x-sb*r.y,sb*r.x+cb*r.y)+c;vec2 uv=src/sz;if(uv.x<0.0||uv.y<0.0||uv.x>1.0||uv.y>1.0){gl_FragColor=vec4(0.0);}else{gl_FragColor=texture2D(im,uv);}}'));
+      g.linkProgram(p);g.useProgram(p);
+      const b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),g.STATIC_DRAW);
+      const q=g.getAttribLocation(p,'q');g.enableVertexAttribArray(q);g.vertexAttribPointer(q,2,g.FLOAT,false,0,0);
+      g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+      const tex=(u,el)=>{const o=g.createTexture();g.activeTexture(g.TEXTURE0+u);g.bindTexture(g.TEXTURE_2D,o);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,el)};
+      tex(0,img);tex(1,wm);
+      g.uniform1i(g.getUniformLocation(p,'im'),0);g.uniform1i(g.getUniformLocation(p,'wt'),1);
+      g.uniform2f(g.getUniformLocation(p,'c'),599,781);g.uniform2f(g.getUniformLocation(p,'sz'),1792,1362);
+      const ua=g.getUniformLocation(p,'a'),ut=g.getUniformLocation(p,'t');
+      let last=[0,0,0];
+      const draw=()=>{g.viewport(0,0,cv.width,cv.height);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);g.uniform1f(ua,last[0]*Math.PI/180);g.uniform2f(ut,last[1],last[2]);g.drawArrays(g.TRIANGLE_STRIP,0,4)};
+      warp=(an,tx,ty)=>{last=[an,tx,ty];draw()};
+      new ResizeObserver(()=>{fit();draw()}).observe(cv);
+      draw();
+    };
+    img.onload=ready;wm.onload=ready;img.src='avatar.webp';wm.src='weight.png';
+  }
   const head=document.getElementById('head');
   const brand=document.querySelector('header .brand');
   const fadeLogo=()=>brand.classList.toggle('faded',scrollY>60);
@@ -437,7 +469,11 @@ footer{padding:clamp(50px,7vw,80px) 0 40px;font-size:15px}
     const k=reduce?1:0.14;
     cur.x+=(nx-cur.x)*k;cur.y+=(ny-cur.y)*k;
     irises.forEach(i=>i.setAttribute('transform',`translate(${(cur.x*i.dataset.mx).toFixed(2)} ${(cur.y*i.dataset.my).toFixed(2)})`));
-    if(!reduce)head.setAttribute('transform',`translate(${(cur.x*3).toFixed(2)} ${(cur.y*2).toFixed(2)}) rotate(${(cur.x*3).toFixed(2)} 599 781)`);
+    if(!reduce){
+      const tx=cur.x*3,ty=cur.y*2,an=cur.x*3;
+      head.setAttribute('transform',`translate(${tx.toFixed(2)} ${ty.toFixed(2)}) rotate(${an.toFixed(2)} 599 781)`);
+      warp(an,tx,ty);
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
